@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Agentic Tutor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body class="text-gray-100">
+    <div class="min-h-screen flex flex-col">
+        <!-- Glass Header -->
+        <header class="fixed top-0 w-full z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center mr-3 shadow-lg">
+                            <i class="fas fa-brain text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl font-bold tracking-tight text-white">Agentic Tutor</h1>
+                            <div class="flex items-center space-x-2">
+                                <span id="modeTag"
+                                    class="rag-tag px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm">RAG
+                                    + AI Mode</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button onclick="uploadNotes()" id="uploadBtn"
+                            class="gradient-btn px-4 py-2 rounded-lg text-sm shadow-lg flex items-center gap-2">
+                            <i class="fas fa-upload"></i> Upload PDF
+                        </button>
+                        <button onclick="clearNotes()" id="clearBtn"
+                            class="bg-red-500/10 hover:bg-red-500/20 text-red-500 hover:text-red-400 border border-red-500/20 px-3 py-2 rounded-lg text-sm transition flex items-center gap-2"
+                            title="Remove all uploaded notes">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-24 pb-6">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 h-[calc(100vh-8rem)]">
+
+                <!-- Chat Area -->
+                <div class="lg:col-span-3 flex flex-col">
+                    <div
+                        class="chat-container rounded-2xl flex flex-col flex-1 shadow-2xl overflow-hidden relative border border-white/5">
+                        <!-- Chat Messages -->
+                        <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth pb-24">
+                            <!-- Welcome Message -->
+                            <div class="flex flex-col items-center justify-center h-full text-center space-y-6 animate-fade-in opacity-0"
+                                style="animation-delay: 0.2s">
+                                <div
+                                    class="w-20 h-20 rounded-full bg-gradient-to-tr from-indigo-500/20 to-purple-500/20 flex items-center justify-center border border-indigo-500/30 shadow-2xl mb-4">
+                                    <i class="fas fa-robot text-4xl text-indigo-400"></i>
+                                </div>
+                                <h2 class="text-2xl font-bold text-white">How can I help you learn today?</h2>
+                                <p class="text-slate-400 max-w-md">I retrieval relevant notes from your PDFs and explain
+                                    them with examples using AI.</p>
+                            </div>
+                        </div>
+
+                        <!-- Input Area -->
+                        <div class="p-4 bg-slate-900/40 backdrop-blur-md border-t border-slate-700/50">
+                            <div class="relative flex items-center">
+                                <input type="text" id="questionInput" placeholder="Ask your tutor anything..."
+                                    class="w-full custom-input rounded-xl py-4 pl-6 pr-14 text-sm shadow-inner"
+                                    autocomplete="off" onkeypress="if(event.key === 'Enter') askQuestion()">
+                                <button onclick="askQuestion()" id="askButton"
+                                    class="absolute right-2 p-2 bg-indigo-600 rounded-lg text-white hover:bg-indigo-500 transition-colors shadow-lg">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sidebar -->
+                <div class="lg:col-span-1 space-y-6 overflow-y-auto pr-1">
+                    <!-- Context Card -->
+                    <div class="glass-panel rounded-2xl p-5 min-h-[300px] border border-white/5 shadow-xl">
+                        <h3 class="font-semibold text-white mb-2 flex items-center gap-2">
+                            <i class="fas fa-layer-group text-sky-400"></i> Relevant Chunks
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mb-4 uppercase tracking-wider font-bold">Local PDF Context
+                        </p>
+                        <div id="retrievedContext" class="space-y-4">
+                            <p class="text-xs text-slate-500 italic">No notes uploaded yet.</p>
+                        </div>
+                    </div>
+
+                    <!-- Source Library Card -->
+                    <div class="glass-panel rounded-2xl p-5 min-h-[200px] border border-white/5 shadow-xl">
+                        <h3 class="font-semibold text-white mb-2 flex items-center gap-2">
+                            <i class="fas fa-book text-emerald-400"></i> Source Library
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mb-4 uppercase tracking-wider font-bold">Indexed Files</p>
+                        <div id="fileList" class="space-y-2">
+                            <p class="text-xs text-slate-500 italic">No files indexed.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function askQuestion() {
+            const input = document.getElementById('questionInput');
+            const question = input.value.trim();
+            if (!question) return;
+
+            const button = document.getElementById('askButton');
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            const chatMessages = document.getElementById('chatMessages');
+            if (chatMessages.querySelector('.animate-fade-in')) {
+                chatMessages.innerHTML = '';
+            }
+
+            addMessage(question, 'user');
+            input.value = '';
+            showTypingIndicator();
+
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+                hideTypingIndicator();
+                addMessage(data.answer, 'assistant', {
+                    examples: data.examples,
+                    confidence: data.confidence,
+                    topics: data.topics
+                });
+                updateRetrievedContext(data.retrieved_context);
+
+            } catch (error) {
+                hideTypingIndicator();
+                addMessage('Sorry, the tutor head is offline. Please try again.', 'assistant');
+            } finally {
+                button.disabled = false;
+                button.innerHTML = '<i class="fas fa-paper-plane"></i>';
+            }
+        }
+
+        function showTypingIndicator() {
+            const chatMessages = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.id = 'typingIndicator';
+            div.className = 'flex justify-start';
+            div.innerHTML = `
+                <div class="glass-card px-4 py-3 rounded-2xl rounded-tl-none flex items-center gap-1">
+                    <div class="typing-dot bg-indigo-500"></div>
+                    <div class="typing-dot bg-indigo-500"></div>
+                    <div class="typing-dot bg-indigo-500"></div>
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function hideTypingIndicator() {
+            const el = document.getElementById('typingIndicator');
+            if (el) el.remove();
+        }
+
+        function addMessage(content, sender, metadata = {}) {
+            const chatMessages = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            const isUser = sender === 'user';
+            div.className = `flex ${isUser ? 'justify-end' : 'justify-start'} animate-fade-in mb-4`;
+
+            const bubbleClass = isUser ? 'user-bubble rounded-tr-none' : 'bot-bubble rounded-tl-none';
+            const icon = isUser ? '' : `<div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 mr-3 shadow-lg border border-white/10"><i class="fas fa-robot text-xs text-white"></i></div>`;
+
+            div.innerHTML = `
+                ${!isUser ? icon : ''}
+                <div class="max-w-[85%] sm:max-w-[75%]">
+                    <div class="px-5 py-3.5 rounded-2xl ${bubbleClass} text-sm leading-relaxed shadow-lg border border-white/5">
+                        <div class="whitespace-pre-line">${content}</div>
+                        ${metadata.confidence ? `<div class="mt-2 pt-2 border-t border-white/10 text-[10px] opacity-60">Confidence: ${Math.round(metadata.confidence * 100)}%</div>` : ''}
+                        ${metadata.topics && metadata.topics.length > 0 ? `<div class="mt-2 flex flex-wrap gap-1">${metadata.topics.map(t => `<span class="bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded text-[10px]">${t}</span>`).join('')}</div>` : ''}
+                    </div>
+                    ${metadata.examples && metadata.examples.length > 0 ? `
+                        <div class="mt-2 space-y-2">
+                             ${metadata.examples.map(ex => `<div class="glass-card p-3 text-xs italic text-slate-400 border-l-2 border-emerald-500/50 bg-emerald-500/5">Ex: ${ex}</div>`).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            chatMessages.appendChild(div);
+            chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'smooth' });
+        }
+
+        async function loadFileList() {
+            const res = await fetch('/files');
+            const data = await res.json();
+            const div = document.getElementById('fileList');
+            if (data.files.length === 0) {
+                div.innerHTML = '<p class="text-xs text-slate-500 italic">No files indexed.</p>';
+                return;
+            }
+            div.innerHTML = data.files.map(f => `
+                <div class="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/5 text-[11px]">
+                    <span class="text-slate-300 truncate max-w-[150px]"><i class="fas fa-file-pdf mr-2 text-red-400"></i>${f.name}</span>
+                    <span class="text-slate-500 font-mono">${f.chunks} chunks</span>
+                </div>
+            `).join('');
+        }
+
+        function updateRetrievedContext(context) {
+            const div = document.getElementById('retrievedContext');
+            if (!context || context.length === 0) {
+                div.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">No specific matches found.</p>';
+                return;
+            }
+            div.innerHTML = context.map(doc => `
+                <div class="glass-card p-3 border-l-2 border-l-indigo-500/50 hover:bg-white/5 transition-colors group">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-[10px] font-bold text-indigo-300 truncate max-w-[70%]">
+                            <i class="fas fa-file-pdf mr-1"></i> ${doc.metadata.source || 'Local PDF'}
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 line-clamp-3 leading-relaxed group-hover:text-slate-300">
+                        ${doc.content}
+                    </p>
+                </div>
+            `).join('');
+        }
+
+        function uploadNotes() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.pdf';
+            input.onchange = async e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const btn = document.getElementById('uploadBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading...';
+                const fd = new FormData();
+                fd.append('file', file);
+                try {
+                    const res = await fetch('/upload', { method: 'POST', body: fd });
+                    if (res.ok) {
+                        alert('Uploaded!');
+                        loadFileList();
+                    }
+                } catch (err) {
+                    alert('Upload failed');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-upload"></i> Upload PDF';
+                }
+            };
+            input.click();
+        }
+
+        async function clearNotes() {
+            if (!confirm("Clear all?")) return;
+            const res = await fetch('/reset', { method: 'POST' });
+            if (res.ok) location.reload();
+        }
+
+        window.onload = loadFileList;
+    </script>
+</body>
+
+</html>
